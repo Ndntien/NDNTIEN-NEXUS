@@ -1,17 +1,17 @@
 {
   "product": "NDNTIEN NEXUS",
-  "version": "1.1.0",
-  "release_tag": "nexus-v1.1.0",
-  "release_url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/tag/nexus-v1.1.0",
+  "version": "1.2.0",
+  "release_tag": "nexus-v1.2.0",
+  "release_url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/tag/nexus-v1.2.0",
   "download": {
-    "filename": "nexus_core_v1.1.0.zip",
-    "url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/download/nexus-v1.1.0/nexus_core_v1.1.0.zip",
-    "size_bytes": 130081738,
-    "sha256": "2C62F76330ABC506D29E643C4F39FB281BC459542EE40F5FB2B6772909886B6C"
+    "filename": "nexus_core_v1.2.0.zip",
+    "url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/download/nexus-v1.2.0/nexus_core_v1.2.0.zip",
+    "size_bytes": 156758887,
+    "sha256": "4513E07E0BDECC94F1250081EBC203F1FD161954AEE6E349006CF6F24FE259F6"
   },
   "database": {
     "filename": "nexus_core.db",
-    "sha256": "A7A3B296AD5E93FAE32BD8EE28BEB3D9F82F98E7900C12D89DEE7B8BFA44A88B"
+    "sha256": "C2B0CACACAE8304D0DDAA690CC7E260F021D084A08CBF32D2D4A0549C4B1B5C5"
   },
-  "manifest_url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/download/nexus-v1.1.0/manifest.json"
+  "manifest_url": "https://github.com/Ndntien/NDNTIEN-NEXUS/releases/download/nexus-v1.2.0/manifest.json"
 }
