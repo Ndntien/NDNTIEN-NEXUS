@@ -85,6 +85,31 @@ RULES = [
     ("government", ("office", "government")), ("city_hall", ("office", "government")),
     ("courthouse", ("office", "government")),
     ("bus_station", ("amenity", "bus_station")),
+    # ---- bổ sung từ log build 1.2.0 (cụ thể trước, chung chung sau) ----
+    ("caf", ("amenity", "cafe")),                       # FSQ "Café" bị mất dấu
+    ("night_club", ("amenity", "nightclub")),
+    ("breakfast_spot", ("amenity", "restaurant")), ("soup_spot", ("amenity", "restaurant")),
+    ("pizzeria", ("amenity", "fast_food")), ("joint", ("amenity", "fast_food")),
+    ("automotive_repair", ("shop", "car_repair")), ("auto_dealer", ("shop", "car")),
+    ("auto_parts", ("shop", "car_parts")),
+    ("shopping_mall", ("shop", "mall")), ("warehouse_club", ("shop", "wholesale")),
+    ("tattoo", ("shop", "tattoo")), ("printing", ("shop", "copyshop")),
+    ("building_supply", ("shop", "hardware")), ("home_goods", ("shop", "houseware")),
+    ("health_food", ("shop", "health_food")), ("sporting_goods", ("shop", "sports")),
+    ("bicycle", ("shop", "bicycle")), ("art_gallery", ("tourism", "gallery")),
+    ("swimming_pool", ("leisure", "swimming_pool")), ("coworking", ("office", "coworking")),
+    ("boutique", ("shop", "clothes")), ("women_s", ("shop", "clothes")), ("men_s", ("shop", "clothes")),
+    ("interior_design", ("shop", "interior_decoration")),
+    ("real_estate", ("office", "estate_agent")),
+    ("travel_service", ("shop", "travel_agency")), ("tour_operator", ("shop", "travel_agency")),
+    ("travel_agency", ("shop", "travel_agency")),
+    ("holiday_rental", ("tourism", "guest_house")), ("lodging", ("tourism", "hotel")),
+    ("historic_site", ("historic", "monument")), ("historic_and_protected", ("historic", "monument")),
+    ("religious_organization", ("amenity", "place_of_worship")),
+    # nhóm chung chung: để cuối cùng, chỉ dùng khi không khớp gì cụ thể hơn
+    ("health_care", ("amenity", "clinic")), ("education", ("amenity", "school")),
+    ("food_and_drink", ("amenity", "restaurant")),
+    ("shopping", ("shop", "yes")),
 ]
 
 def _tok(s):

@@ -25,7 +25,7 @@ def build_query(cols, src, out):
         if not has(need):
             raise SystemExit(f"Thiếu cột '{need}'. Các cột có: {list(cols)}")
     if has("fsq_category_labels"):
-        cat = ("regexp_replace(lower(trim(regexp_extract(list_extract(fsq_category_labels, 1), '[^>]*$'))), "
+        cat = ("regexp_replace(lower(strip_accents(trim(regexp_extract(list_extract(fsq_category_labels, 1), '[^>]*$')))), "
                "'[^a-z0-9]+', '_', 'g')")
     else:
         raise SystemExit(f"Không thấy fsq_category_labels. Các cột có: {list(cols)}")
