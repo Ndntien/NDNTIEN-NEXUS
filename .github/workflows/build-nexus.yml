@@ -58,17 +58,27 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python tools/extract_fsq.py work/fsq.csv
 
-      - name: Lấy OSM bản mới
+      - name: Lấy OSM bản mới (tải lỗi thì bỏ qua bước này)
         if: env.USE_OSM == 'true'
+        continue-on-error: true
         run: |
-          curl -L --fail -o work/vn.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf
+          OK=0
+          for URL in \
+            https://download.geofabrik.de/asia/vietnam-latest.osm.pbf \
+            https://download.openstreetmap.fr/extracts/asia/vietnam-latest.osm.pbf \
+            https://download.openstreetmap.fr/extracts/asia/vietnam.osm.pbf; do
+            echo "Thử tải: $URL"
+            if curl -L --fail --retry 4 --retry-all-errors --retry-delay 20 --connect-timeout 30 \
+                 -o work/vn.osm.pbf "$URL"; then OK=1; break; fi
+          done
+          [ "$OK" = "1" ] || { echo "Không tải được file OSM từ nguồn nào, bỏ qua OSM extra"; exit 1; }
           EXTRA=""; [ "$USE_PLACE" = "true" ] && EXTRA="--extra"
           python tools/extract_osm_extra.py work/vn.osm.pbf work/osm.csv $EXTRA
 
       - name: Gộp vào DB
         run: |
           ARGS=""
-          [ "$USE_OSM" = "true" ] && ARGS="$ARGS osm:work/osm.csv"
+          [ "$USE_OSM" = "true" ] && [ -s work/osm.csv ] && ARGS="$ARGS osm:work/osm.csv" || echo "Bỏ qua OSM extra (không có osm.csv)"
           ARGS="$ARGS ovt:work/overture.csv"
           [ "$USE_FSQ" = "true" ] && [ -s work/fsq.csv ] && ARGS="$ARGS fsq:work/fsq.csv" || echo "Bỏ qua Foursquare (không có fsq.csv)"
           python tools/merge_pois.py work/nexus_core.db work/nexus_core_new.db $ARGS
