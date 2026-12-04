@@ -3,10 +3,15 @@ name: Build NEXUS data
 on:
   workflow_dispatch:
     inputs:
-      version:          { description: "Phiên bản mới (vd 1.1.0)", required: true }
-      base_version:     { description: "Phiên bản gốc để gộp thêm vào", required: true, default: "1.0.0" }
-      overture_release: { description: "Release Overture (vd 2026-11-19.0)", required: true }
-      min_confidence:   { description: "Ngưỡng tin cậy 0-1", required: true, default: "0.5" }
+      version:          { description: "Phiên bản mới (vd 1.2.0). Để trống = tự tăng", required: false, default: "" }
+      base_version:     { description: "Bản OSM gốc để gộp thêm vào", required: true, default: "1.0.0" }
+      overture_release: { description: "Release Overture (vd 2026-11-18.0). Để trống = tự tìm bản mới nhất", required: false, default: "" }
+      min_confidence:   { description: "Ngưỡng tin cậy Overture 0-1", required: true, default: "0.4" }
+      use_foursquare:   { description: "Gộp Foursquare OS Places (true/false)", required: true, default: "true" }
+      osm_extra:        { description: "Gộp OSM bản mới của Geofabrik (true/false)", required: true, default: "true" }
+      include_place:    { description: "OSM: thêm ấp/khu phố/toà nhà (category mới, thử trước) (true/false)", required: true, default: "false" }
+  schedule:
+    - cron: "0 3 25 * *"   # ngày 25 hàng tháng, sau khi Overture ra release
 
 permissions:
   contents: write
@@ -16,32 +21,66 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      BASE: ${{ inputs.base_version || '1.0.0' }}
+      MINCONF: ${{ inputs.min_confidence || '0.4' }}
+      USE_FSQ: ${{ inputs.use_foursquare || 'true' }}
+      USE_OSM: ${{ inputs.osm_extra || 'true' }}
+      USE_PLACE: ${{ inputs.include_place || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install duckdb
+      - run: pip install duckdb osmium
 
-      - name: Tải DB gốc từ release cũ
+      - name: Chọn phiên bản và release Overture
         run: |
-          gh release download "nexus-v${{ inputs.base_version }}" -p "nexus_core_v${{ inputs.base_version }}.zip" -D work
-          unzip -o work/nexus_core_v${{ inputs.base_version }}.zip -d work
+          VER="${{ inputs.version }}"
+          [ -z "$VER" ] && VER=$(python tools/next_version.py latest.json)
+          REL="${{ inputs.overture_release }}"
+          [ -z "$REL" ] && REL=$(python tools/pick_overture_release.py)
+          echo "VER=$VER" >> $GITHUB_ENV
+          echo "REL=$REL" >> $GITHUB_ENV
+          echo "Phiên bản: $VER | Overture: $REL"
+
+      - name: Tải DB OSM gốc
+        run: |
+          gh release download "nexus-v$BASE" -p "nexus_core_v$BASE.zip" -D work
+          unzip -o work/nexus_core_v$BASE.zip -d work
+          python -c "import sqlite3;print('điểm gốc:',sqlite3.connect('work/nexus_core.db').execute('select count(*) from poi').fetchone()[0])"
 
       - name: Lấy POI Overture
-        run: python tools/extract_overture.py "${{ inputs.overture_release }}" work/overture.csv "${{ inputs.min_confidence }}"
+        run: python tools/extract_overture.py "$REL" work/overture.csv "$MINCONF"
+
+      - name: Lấy POI Foursquare
+        if: env.USE_FSQ == 'true'
+        run: python tools/extract_fsq.py work/fsq.csv
+
+      - name: Lấy OSM bản mới
+        if: env.USE_OSM == 'true'
+        run: |
+          curl -L --fail -o work/vn.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf
+          EXTRA=""; [ "$USE_PLACE" = "true" ] && EXTRA="--extra"
+          python tools/extract_osm_extra.py work/vn.osm.pbf work/osm.csv $EXTRA
 
       - name: Gộp vào DB
-        run: python tools/merge_overture.py work/nexus_core.db work/overture.csv work/nexus_core_new.db
+        run: |
+          ARGS=""
+          [ "$USE_OSM" = "true" ] && ARGS="$ARGS osm:work/osm.csv"
+          ARGS="$ARGS ovt:work/overture.csv"
+          [ "$USE_FSQ" = "true" ] && ARGS="$ARGS fsq:work/fsq.csv"
+          python tools/merge_pois.py work/nexus_core.db work/nexus_core_new.db $ARGS
+
+      - name: Kiểm tra DB (không đạt thì dừng, không phát hành)
+        run: python tools/check_db.py work/nexus_core_new.db 179775
 
       - name: Đóng gói
-        run: python tools/package_release.py work/nexus_core_new.db "${{ inputs.version }}" out
+        run: python tools/package_release.py work/nexus_core_new.db "$VER" out
 
       - name: Tạo release
         run: |
-          gh release create "nexus-v${{ inputs.version }}" \
-            "out/nexus_core_v${{ inputs.version }}.zip" out/manifest.json \
-            --title "NEXUS ${{ inputs.version }}" \
-            --notes "OSM + Overture Maps Places (release ${{ inputs.overture_release }})"
+          gh release create "nexus-v$VER" "out/nexus_core_v$VER.zip" out/manifest.json \
+            --title "NEXUS $VER" \
+            --notes "OSM + Overture Maps Places ($REL) + Foursquare OS Places (Apache 2.0). Fsq=$USE_FSQ, OSM extra=$USE_OSM, place=$USE_PLACE"
 
       - name: Cập nhật latest.json (app đọc file này)
         run: |
@@ -49,5 +88,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add latest.json
-          git commit -m "latest.json -> ${{ inputs.version }}"
+          git commit -m "latest.json -> $VER"
           git push
