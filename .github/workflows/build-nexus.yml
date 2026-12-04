@@ -1,0 +1,53 @@
+name: Build NEXUS data
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:          { description: "Phiên bản mới (vd 1.1.0)", required: true }
+      base_version:     { description: "Phiên bản gốc để gộp thêm vào", required: true, default: "1.0.0" }
+      overture_release: { description: "Release Overture (vd 2026-11-19.0)", required: true }
+      min_confidence:   { description: "Ngưỡng tin cậy 0-1", required: true, default: "0.5" }
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install duckdb
+
+      - name: Tải DB gốc từ release cũ
+        run: |
+          gh release download "nexus-v${{ inputs.base_version }}" -p "nexus_core_v${{ inputs.base_version }}.zip" -D work
+          unzip -o work/nexus_core_v${{ inputs.base_version }}.zip -d work
+
+      - name: Lấy POI Overture
+        run: python tools/extract_overture.py "${{ inputs.overture_release }}" work/overture.csv "${{ inputs.min_confidence }}"
+
+      - name: Gộp vào DB
+        run: python tools/merge_overture.py work/nexus_core.db work/overture.csv work/nexus_core_new.db
+
+      - name: Đóng gói
+        run: python tools/package_release.py work/nexus_core_new.db "${{ inputs.version }}" out
+
+      - name: Tạo release
+        run: |
+          gh release create "nexus-v${{ inputs.version }}" \
+            "out/nexus_core_v${{ inputs.version }}.zip" out/manifest.json \
+            --title "NEXUS ${{ inputs.version }}" \
+            --notes "OSM + Overture Maps Places (release ${{ inputs.overture_release }})"
+
+      - name: Cập nhật latest.json (app đọc file này)
+        run: |
+          cp out/latest.json latest.json
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add latest.json
+          git commit -m "latest.json -> ${{ inputs.version }}"
+          git push
