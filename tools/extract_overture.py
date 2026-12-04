@@ -26,7 +26,7 @@ COPY (
     AND names.primary IS NOT NULL AND names.primary <> ''
     AND categories.primary IS NOT NULL
     AND confidence >= {minconf}
-    AND coalesce(operating_status, 'open') <> 'closed'
+    AND coalesce(operating_status, 'open') NOT IN ('permanently_closed', 'temporarily_closed')
 ) TO '{out}' (HEADER, DELIMITER ',');
 """)
 print("xong:", out)
