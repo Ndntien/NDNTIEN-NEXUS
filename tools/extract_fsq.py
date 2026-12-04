@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
-"""Lấy POI Việt Nam từ Foursquare Open Source Places (Apache 2.0) ra CSV. Cần: pip install duckdb.
-Dùng: python extract_fsq.py <out.csv> [dt=YYYY-MM-DD]   (không đưa dt -> tự lấy bản mới nhất)"""
-import sys, duckdb
+"""Lấy POI Việt Nam từ Foursquare Open Source Places (HuggingFace, cần token) ra CSV.
+Từ 10/2025 Foursquare đóng S3 công khai: bản mới chỉ lấy qua HuggingFace sau khi tài khoản được duyệt.
+Cần: pip install duckdb ; biến môi trường HF_TOKEN.
+Dùng: HF_TOKEN=... python extract_fsq.py <out.csv> [dt=YYYY-MM-DD]   (không đưa dt -> tự tìm bản mới nhất)"""
+import os, re, sys, json, urllib.request, duckdb
 
-BUCKET = "s3://fsq-os-places-us-east-1/release"
+HF = "hf://datasets/foursquare/fsq-os-places/release"
+API = "https://huggingface.co/api/datasets/foursquare/fsq-os-places/tree/main/release"
+
+def latest_dt(token):
+    req = urllib.request.Request(API, headers={"Authorization": f"Bearer {token}"})
+    items = json.load(urllib.request.urlopen(req, timeout=60))
+    return pick_dt(items)
+
+def pick_dt(items):
+    dts = sorted(m.group(0) for i in items if (m := re.search(r"dt=\d{4}-\d{2}-\d{2}", i.get("path", ""))))
+    if not dts:
+        raise SystemExit("Không thấy thư mục dt=... trong dataset (tài khoản đã được duyệt truy cập chưa?)")
+    return dts[-1]
 
 def build_query(cols, src, out):
     has = lambda c: c in cols
@@ -33,17 +47,15 @@ COPY (
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    con = duckdb.connect()
-    con.execute("INSTALL httpfs; LOAD httpfs; SET s3_region='us-east-1';")
-    if len(sys.argv) > 2:
-        dt = sys.argv[2]
-    else:
-        files = [r[0] for r in con.execute(f"SELECT file FROM glob('{BUCKET}/dt=*/places/parquet/places-00000*')").fetchall()]
-        if not files:
-            raise SystemExit("Không liệt kê được bản FSQ. Truyền dt tay: python extract_fsq.py out.csv dt=2026-11-18")
-        dt = sorted(files)[-1].split("/")[-4]
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("Thiếu HF_TOKEN -> bỏ qua Foursquare (xem hướng dẫn tạo secret HF_TOKEN).")
+    dt = sys.argv[2] if len(sys.argv) > 2 else latest_dt(token)
     print("FSQ bản:", dt)
-    src = f"{BUCKET}/{dt}/places/parquet/places-*.parquet"
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute(f"CREATE SECRET hf_secret (TYPE HUGGINGFACE, TOKEN '{token}')")
+    src = f"{HF}/{dt}/places/parquet/*.parquet"
     desc = con.execute(f"DESCRIBE SELECT * FROM read_parquet('{src}')").fetchall()
     cols = {r[0].lower(): r[1] for r in desc}
     print("=== Cột FSQ ===")

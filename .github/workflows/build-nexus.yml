@@ -7,7 +7,7 @@ on:
       base_version:     { description: "Bản OSM gốc để gộp thêm vào", required: true, default: "1.0.0" }
       overture_release: { description: "Release Overture (vd 2026-11-18.0). Để trống = tự tìm bản mới nhất", required: false, default: "" }
       min_confidence:   { description: "Ngưỡng tin cậy Overture 0-1", required: true, default: "0.4" }
-      use_foursquare:   { description: "Gộp Foursquare OS Places (true/false)", required: true, default: "true" }
+      use_foursquare:   { description: "Gộp Foursquare (cần secret HF_TOKEN; thiếu thì tự bỏ qua) (true/false)", required: true, default: "true" }
       osm_extra:        { description: "Gộp OSM bản mới của Geofabrik (true/false)", required: true, default: "true" }
       include_place:    { description: "OSM: thêm ấp/khu phố/toà nhà (category mới, thử trước) (true/false)", required: true, default: "false" }
   schedule:
@@ -51,8 +51,11 @@ jobs:
       - name: Lấy POI Overture
         run: python tools/extract_overture.py "$REL" work/overture.csv "$MINCONF"
 
-      - name: Lấy POI Foursquare
+      - name: Lấy POI Foursquare (cần secret HF_TOKEN, thiếu thì bỏ qua)
         if: env.USE_FSQ == 'true'
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python tools/extract_fsq.py work/fsq.csv
 
       - name: Lấy OSM bản mới
@@ -67,7 +70,7 @@ jobs:
           ARGS=""
           [ "$USE_OSM" = "true" ] && ARGS="$ARGS osm:work/osm.csv"
           ARGS="$ARGS ovt:work/overture.csv"
-          [ "$USE_FSQ" = "true" ] && ARGS="$ARGS fsq:work/fsq.csv"
+          [ "$USE_FSQ" = "true" ] && [ -s work/fsq.csv ] && ARGS="$ARGS fsq:work/fsq.csv" || echo "Bỏ qua Foursquare (không có fsq.csv)"
           python tools/merge_pois.py work/nexus_core.db work/nexus_core_new.db $ARGS
 
       - name: Kiểm tra DB (không đạt thì dừng, không phát hành)
